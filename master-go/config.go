@@ -15,7 +15,7 @@ type Worker struct {
 var Workers = []Worker{
 	{ID: 1, Address: "http://localhost:8081", IsAlive: true},
 	{ID: 2, Address: "http://localhost:8082", IsAlive: true},
-	{ID: 3, Address: "http://localhost:8083", IsAlive: true},
+	{ID: 3, Address: "http://localhost:8085", IsAlive: true},
 }
 
 var numWorkers = len(Workers)

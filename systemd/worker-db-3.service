@@ -1,13 +1,13 @@
 [Unit]
-Description=Distributed DB Worker Node 3
+Description=Distributed DB Worker Node 3 (Python)
 After=network.target docker.service
 Wants=docker.service
 
 [Service]
 Type=simple
 User=ahmedelewaa
-WorkingDirectory=/media/ahmedelewaa/01D8D2F130BAA800/Projects/distributed-db-project
-ExecStart=/media/ahmedelewaa/01D8D2F130BAA800/Projects/distributed-db-project/bin/worker -port 8083
+WorkingDirectory=/media/ahmedelewaa/01D8D2F130BAA800/Projects/distributed-db-project/worker-python
+ExecStart=/usr/bin/python3 -m uvicorn main:app --host 0.0.0.0 --port 8085
 Environment=DB_PORT=5434
 Environment=MASTER_TOKEN=default-master-token
 Restart=always
