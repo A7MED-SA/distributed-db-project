@@ -65,6 +65,7 @@ func executeHandler(w http.ResponseWriter, r *http.Request) {
 			responseJSON(w, QueryResponse{Status: "error", Error: "Default database not available"})
 			return
 		}
+		_, _ = defaultDB.Exec("SELECT pg_terminate_backend(pg_stat_activity.pid) FROM pg_stat_activity WHERE pg_stat_activity.datname = $1 AND pid <> pg_backend_pid()", dbName)
 		_, err := defaultDB.Exec(req.Query)
 		if err != nil {
 			responseJSON(w, QueryResponse{Status: "error", Error: err.Error()})

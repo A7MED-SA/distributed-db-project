@@ -95,3 +95,10 @@ Programmatically Simple: It avoids complex Peer-to-Peer (P2P) networking. It rel
 Database Simplicity: By leveraging PostgreSQL, you avoid the nightmare of writing a storage engine from scratch. You only need to write basic SQL queries within your worker APIs.
 
 Hits All Bonus Marks: It practically demonstrates Goroutines and Channels for concurrent fetching, enforces your desired Sharding architecture, and effortlessly fulfills the multi-stack requirement using lightweight, easy-to-build APIs.
+curl -X POST http://localhost:8080/table/create  -d '{"table_name": "users", "columns": "id SERIAL PRIMARY KEY, user_id INT, name VARCHAR(50)", "shard_key": "user_id"}'
+curl -X POST http://localhost:8080/table/create  -d '{"table_name": "orders", "columns": "id SERIAL PRIMARY KEY, user_id INT, product VARCHAR(50), price INT", "shard_key": "user_id"}'
+curl -X POST http://localhost:8080/insert -d '{"table_name": "users", "data": {"user_id": 5, "name": "Ahmed"}}'
+curl -X POST http://localhost:8080/insert -d '{"table_name": "orders", "data": {"user_id": 5, "product": "Laptop", "price": 1000}}'
+curl -X POST http://localhost:8080/join -d '{"table1": "users","table2": "orders","join_on": "users.user_id = orders.user_id","shard_value": 4}'
+curl -X POST http://localhost:8080/select -d '{"table_name": "users"}'
+go run *.go -port=8081 -db_port=5432

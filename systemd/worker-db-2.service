@@ -1,0 +1,20 @@
+[Unit]
+Description=Distributed DB Worker Node 2
+After=network.target docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+User=ahmedelewaa
+WorkingDirectory=/media/ahmedelewaa/01D8D2F130BAA800/Projects/distributed-db-project
+ExecStart=/media/ahmedelewaa/01D8D2F130BAA800/Projects/distributed-db-project/bin/worker -port 8082
+Environment=DB_PORT=5433
+Environment=MASTER_TOKEN=default-master-token
+Restart=always
+RestartSec=2
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=worker-db-2
+
+[Install]
+WantedBy=multi-user.target

@@ -323,11 +323,22 @@ func Insert(w http.ResponseWriter, r *http.Request) {
 		overall = "partial"
 	}
 
-	responseHelper(w, 200, map[string]interface{}{
+	primaryWorker := GetWorkerByID(primaryID)
+	replicaWorker := GetWorkerByID(replicaID)
+
+	respData := map[string]interface{}{
 		"status": overall, "db_name": req.DBName,
 		"primary": primaryRes.Status, "replica": replicaRes.Status,
 		"primary_worker": primaryID, "replica_worker": replicaID, "shard_value": shardValue,
-	})
+	}
+	if primaryWorker != nil {
+		respData["primary_address"] = primaryWorker.Address
+	}
+	if replicaWorker != nil {
+		respData["replica_address"] = replicaWorker.Address
+	}
+
+	responseHelper(w, 200, respData)
 }
 
 func Select(w http.ResponseWriter, r *http.Request) {
@@ -446,7 +457,7 @@ func scatterGatherSelect(w http.ResponseWriter, query, tableName, dbName string)
 	for i := 0; i < aliveCount; i++ {
 		wr := <-ch
 		for _, row := range wr.data {
-			key := jsonString(row)
+			key := dedupKey(row)
 			if !seen[key] {
 				seen[key] = true
 				allData = append(allData, row)
@@ -513,9 +524,17 @@ func Join(w http.ResponseWriter, r *http.Request) {
 	primaryID := GetShard(req.ShardValue)
 	replicaID := GetReplicaID(primaryID)
 
-	query := "SELECT * FROM " + req.Table1 + " JOIN " + req.Table2 +
-		" ON " + req.JoinOn +
-		" WHERE " + req.Table1 + "." + getShardKey(req.DBName, req.Table1) + " = " + jsonString(req.ShardValue)
+	shardKey := getShardKey(req.DBName, req.Table1)
+
+	var query string
+	if shardKey != "" {
+		query = "SELECT * FROM " + req.Table1 + " JOIN " + req.Table2 +
+			" ON " + req.JoinOn +
+			" WHERE " + req.Table1 + "." + shardKey + " = " + jsonString(req.ShardValue)
+	} else {
+		query = "SELECT * FROM " + req.Table1 + " JOIN " + req.Table2 +
+			" ON " + req.JoinOn
+	}
 
 	result := QueryResponse{}
 	worker := GetWorkerByID(primaryID)
@@ -618,10 +637,22 @@ func Update(w http.ResponseWriter, r *http.Request) {
 		overall = "partial"
 	}
 
-	responseHelper(w, 200, map[string]interface{}{
+	primaryWorker := GetWorkerByID(primaryID)
+	replicaWorker := GetWorkerByID(replicaID)
+
+	respData := map[string]interface{}{
 		"status": overall, "db_name": req.DBName,
 		"primary": primaryRes.Status, "replica": replicaRes.Status,
-	})
+		"primary_worker": primaryID, "replica_worker": replicaID,
+	}
+	if primaryWorker != nil {
+		respData["primary_address"] = primaryWorker.Address
+	}
+	if replicaWorker != nil {
+		respData["replica_address"] = replicaWorker.Address
+	}
+
+	responseHelper(w, 200, respData)
 }
 
 func DeleteRecord(w http.ResponseWriter, r *http.Request) {
@@ -691,10 +722,22 @@ func DeleteRecord(w http.ResponseWriter, r *http.Request) {
 		overall = "partial"
 	}
 
-	responseHelper(w, 200, map[string]interface{}{
+	primaryWorker := GetWorkerByID(primaryID)
+	replicaWorker := GetWorkerByID(replicaID)
+
+	respData := map[string]interface{}{
 		"status": overall, "db_name": req.DBName,
 		"primary": primaryRes.Status, "replica": replicaRes.Status,
-	})
+		"primary_worker": primaryID, "replica_worker": replicaID,
+	}
+	if primaryWorker != nil {
+		respData["primary_address"] = primaryWorker.Address
+	}
+	if replicaWorker != nil {
+		respData["replica_address"] = replicaWorker.Address
+	}
+
+	responseHelper(w, 200, respData)
 }
 
 func DropTable(w http.ResponseWriter, r *http.Request) {
@@ -881,5 +924,17 @@ func getShardKey(dbName, tableName string) string {
 
 func jsonString(v interface{}) string {
 	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+func dedupKey(row map[string]interface{}) string {
+	dedup := make(map[string]interface{})
+	for k, v := range row {
+		if k == "id" {
+			continue
+		}
+		dedup[k] = v
+	}
+	b, _ := json.Marshal(dedup)
 	return string(b)
 }

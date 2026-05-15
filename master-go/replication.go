@@ -41,7 +41,12 @@ func SendToWorker(workerID int, req QueryRequest) QueryResponse {
 	reqHTTP.Header.Set("Content-Type", "application/json")
 	reqHTTP.Header.Set("X-Master-Token", MasterToken)
 
-	client := http.Client{Timeout: 3 * time.Second}
+	timeout := 3 * time.Second
+	if req.QueryType == "DROP_DB" || req.QueryType == "CREATE_DB" {
+		timeout = 10 * time.Second
+	}
+
+	client := http.Client{Timeout: timeout}
 	resp, err := client.Do(reqHTTP)
 	if err != nil {
 		return QueryResponse{Status: "error", Error: err.Error()}

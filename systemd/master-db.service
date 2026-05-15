@@ -1,0 +1,19 @@
+[Unit]
+Description=Distributed DB Master Node
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=ahmedelewaa
+WorkingDirectory=/media/ahmedelewaa/01D8D2F130BAA800/Projects/distributed-db-project
+ExecStart=/media/ahmedelewaa/01D8D2F130BAA800/Projects/distributed-db-project/bin/master
+Restart=always
+RestartSec=2
+Environment=MASTER_TOKEN=default-master-token
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=master-db
+
+[Install]
+WantedBy=multi-user.target

@@ -1,9 +1,39 @@
 package main
 
 import (
+	"context"
+	"embed"
 	"fmt"
+	"io/fs"
 	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
 )
+
+//go:embed static/*
+var staticFiles embed.FS
+
+func findStaticDir() string {
+	execPath, err := os.Executable()
+	if err == nil {
+		execDir := filepath.Dir(execPath)
+		candidates := []string{
+			filepath.Join(execDir, "static"),
+			filepath.Join(execDir, "..", "master-go", "static"),
+			"static",
+			"master-go/static",
+		}
+		for _, c := range candidates {
+			if _, err := os.Stat(filepath.Join(c, "index.html")); err == nil {
+				return c
+			}
+		}
+	}
+	return ""
+}
 
 func main() {
 	meta.Load()
@@ -23,15 +53,34 @@ func main() {
 	http.HandleFunc("/delete", DeleteRecord)
 	http.HandleFunc("/search", Select)
 	http.HandleFunc("/status", GetStatus)
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/" {
-			http.ServeFile(w, r, "static/index.html")
-			return
-		}
-		http.NotFound(w, r)
-	})
 
-	fmt.Println("Master Node on http://localhost:8080")
+	staticDir := findStaticDir()
+	if staticDir != "" {
+		http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/" {
+				http.ServeFile(w, r, filepath.Join(staticDir, "index.html"))
+				return
+			}
+			http.NotFound(w, r)
+		})
+	} else {
+		staticFS, _ := fs.Sub(staticFiles, "static")
+		http.Handle("/", http.FileServer(http.FS(staticFS)))
+	}
+
+	server := &http.Server{Addr: ":8080"}
+
+	go func() {
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+		<-sig
+		fmt.Println("\n🛑 Shutting down gracefully...")
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		server.Shutdown(ctx)
+	}()
+
+	fmt.Println("🚀 Master Node on http://localhost:8080")
 	fmt.Println("\nSharding Strategy: Row-Level Hash Sharding (FNV-32a)")
 	fmt.Println("\nAll requests require \"db_name\" in the request body.")
 	fmt.Println("\nEndpoints:")
@@ -48,5 +97,9 @@ func main() {
 	fmt.Println("POST /delete       - Body: {db_name, table_name, condition, shard_value}")
 	fmt.Println("POST /status       - Body: {} (shows all databases and workers)")
 
-	http.ListenAndServe(":8080", nil)
+	if err := server.ListenAndServe(); err != http.ErrServerClosed {
+		fmt.Printf("❌ Server error: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Println("✅ Server stopped")
 }

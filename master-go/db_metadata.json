@@ -2,18 +2,13 @@
   "mydb": {
     "DBName": "mydb",
     "Tables": {
+      "orders": {
+        "TableName": "orders",
+        "ShardKey": "user_id"
+      },
       "users": {
         "TableName": "users",
         "ShardKey": "user_id"
-      }
-    }
-  },
-  "shop_db": {
-    "DBName": "shop_db",
-    "Tables": {
-      "cust": {
-        "TableName": "cust",
-        "ShardKey": "id"
       }
     }
   }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"os"
+	"path/filepath"
 	"sync"
 )
 
@@ -26,7 +27,19 @@ var meta = &Metadata{
 	Databases: make(map[string]*DatabaseInfo),
 }
 
-var metaFile = "db_metadata.json"
+var metaFile = resolveMetaFile()
+
+func resolveMetaFile() string {
+	execPath, err := os.Executable()
+	if err == nil {
+		dir := filepath.Dir(execPath)
+		candidate := filepath.Join(dir, "..", "master-go", "db_metadata.json")
+		abs, _ := filepath.Abs(candidate)
+		return abs
+	}
+	abs, _ := filepath.Abs("master-go/db_metadata.json")
+	return abs
+}
 
 func (m *Metadata) CreateDB(name string) {
 	m.mu.Lock()
