@@ -23,6 +23,13 @@ func main() {
 	http.HandleFunc("/delete", DeleteRecord)
 	http.HandleFunc("/search", Select)
 	http.HandleFunc("/status", GetStatus)
+	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			http.ServeFile(w, r, "static/index.html")
+			return
+		}
+		http.NotFound(w, r)
+	})
 
 	fmt.Println("Master Node on http://localhost:8080")
 	fmt.Println("\nSharding Strategy: Row-Level Hash Sharding (FNV-32a)")

@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Distributed DB Manager</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config={darkMode:'class',theme:{extend:{colors:{primary:{400:'#818cf8',500:'#6366f1',600:'#4f46e5',700:'#4338ca'}}}}}
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:#0a0f1e;color:#cbd5e1;margin:0;overflow-x:hidden}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#334155;border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:#475569}
+
+.glass{background:rgba(30,41,59,0.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.05)}
+.glass-card{background:rgba(30,41,59,0.5);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.06);border-radius:16px;padding:24px;transition:all 0.3s ease}
+.glass-card:hover{border-color:rgba(99,102,241,0.2);box-shadow:0 8px 32px rgba(99,102,241,0.08)}
+
+.stat-card{background:linear-gradient(135deg,rgba(30,41,59,0.6),rgba(30,41,59,0.3));backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.06);border-radius:16px;padding:20px;display:flex;align-items:center;gap:16px;transition:all 0.3s ease;position:relative;overflow:hidden}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:16px 16px 0 0;opacity:0;transition:opacity 0.3s ease}
+.stat-card:hover::before{opacity:1}
+.stat-card:hover{transform:translateY(-2px);border-color:rgba(255,255,255,0.1);box-shadow:0 12px 40px rgba(0,0,0,0.3)}
+.stat-card:nth-child(1)::before{background:linear-gradient(90deg,#6366f1,#8b5cf6)}
+.stat-card:nth-child(2)::before{background:linear-gradient(90deg,#10b981,#34d399)}
+.stat-card:nth-child(3)::before{background:linear-gradient(90deg,#f59e0b,#fbbf24)}
+.stat-card:nth-child(4)::before{background:linear-gradient(90deg,#3b82f6,#60a5fa)}
+.stat-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.stat-value{font-size:28px;font-weight:700;color:#f1f5f9;line-height:1;margin-bottom:4px}
+.stat-label{font-size:13px;color:#64748b;font-weight:500}
+
+.input{background:rgba(15,23,42,0.8);border:1px solid rgba(51,65,85,0.6);border-radius:10px;padding:10px 14px;color:#e2e8f0;width:100%;outline:none;transition:all 0.2s;font-size:14px}
+.input:focus{border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,0.15)}
+.input::placeholder{color:#475569}
+select.input{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px}
+textarea.input{font-family:'Monaco','Menlo','Courier New',monospace;font-size:13px;resize:vertical;min-height:80px}
+
+.btn{padding:10px 20px;border-radius:10px;font-weight:500;transition:all 0.2s;cursor:pointer;border:none;font-size:14px;display:inline-flex;align-items:center;gap:8px;line-height:1;white-space:nowrap}
+.btn:disabled{opacity:0.5;cursor:not-allowed;transform:none!important}
+.btn-primary{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff}
+.btn-primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 20px rgba(99,102,241,0.35)}
+.btn-danger{background:linear-gradient(135deg,#ef4444,#f43f5e);color:#fff}
+.btn-danger:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 20px rgba(239,68,68,0.35)}
+.btn-outline{background:transparent;border:1px solid rgba(51,65,85,0.6);color:#cbd5e1}
+.btn-outline:hover:not(:disabled){background:rgba(51,65,85,0.4);border-color:#6366f1}
+.btn-success{background:linear-gradient(135deg,#10b981,#34d399);color:#fff}
+.btn-success:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 20px rgba(16,185,129,0.35)}
+.btn-sm{padding:8px 14px;font-size:13px;border-radius:8px}
+.btn-ghost{background:transparent;color:#94a3b8;padding:6px 10px;border-radius:8px}
+.btn-ghost:hover{background:rgba(255,255,255,0.05);color:#e2e8f0}
+
+table{width:100%;border-collapse:separate;border-spacing:0}
+th{padding:12px 16px;text-align:left;font-weight:600;font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;background:rgba(15,23,42,0.5);border-bottom:1px solid rgba(51,65,85,0.4)}
+th:first-child{border-radius:10px 0 0 0}
+th:last-child{border-radius:0 10px 0 0}
+td{padding:12px 16px;border-bottom:1px solid rgba(51,65,85,0.2);font-size:14px;transition:background 0.15s}
+tr:hover td{background:rgba(99,102,241,0.04)}
+tr:last-child td:first-child{border-radius:0 0 0 10px}
+tr:last-child td:last-child{border-radius:0 0 10px 0}
+
+.tag{display:inline-flex;align-items:center;background:rgba(99,102,241,0.12);color:#818cf8;border-radius:6px;padding:3px 10px;font-size:12px;font-weight:500;margin:2px;border:1px solid rgba(99,102,241,0.15)}
+
+.toast-container{position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.toast{pointer-events:all;padding:14px 20px;border-radius:12px;display:flex;align-items:center;gap:12px;min-width:300px;max-width:420px;box-shadow:0 12px 40px rgba(0,0,0,0.4);transform:translateX(120%);opacity:0;transition:all 0.4s cubic-bezier(0.16,1,0.3,1);font-size:14px;line-height:1.4}
+.toast.show{transform:translateX(0);opacity:1}
+.toast.remove{transform:translateX(120%);opacity:0}
+.toast-success{background:linear-gradient(135deg,#065f46,#047857);border:1px solid rgba(16,185,129,0.3);color:#d1fae5}
+.toast-error{background:linear-gradient(135deg,#7f1d1d,#991b1b);border:1px solid rgba(239,68,68,0.3);color:#fecaca}
+.toast-info{background:linear-gradient(135deg,#1e3a5f,#1e40af);border:1px solid rgba(59,130,246,0.3);color:#dbeafe}
+.toast-icon{width:20px;height:20px;flex-shrink:0}
+.toast-msg{flex:1}
+.toast-close{background:none;border:none;color:inherit;opacity:0.5;cursor:pointer;padding:2px;font-size:18px;line-height:1;flex-shrink:0}
+.toast-close:hover{opacity:1}
+
+.modal-overlay{position:fixed;inset:0;z-index:8000;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:20px;animation:fadeIn 0.2s ease}
+.modal-overlay.open{display:flex}
+.modal-box{background:linear-gradient(135deg,#1e293b,#0f172a);border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:32px;max-width:440px;width:100%;box-shadow:0 24px 80px rgba(0,0,0,0.5);animation:modalSlide 0.3s cubic-bezier(0.16,1,0.3,1)}
+.modal-title{font-size:18px;font-weight:700;color:#f1f5f9;margin-bottom:8px}
+.modal-desc{font-size:14px;color:#64748b;margin-bottom:28px;line-height:1.6}
+.modal-actions{display:flex;gap:12px;justify-content:flex-end}
+
+.skeleton{background:linear-gradient(90deg,rgba(51,65,85,0.4) 25%,rgba(71,85,105,0.4) 50%,rgba(51,65,85,0.4) 75%);background-size:200% 100%;border-radius:8px;animation:skeleton-pulse 1.8s ease-in-out infinite}
+.skeleton-line{height:14px;margin-bottom:10px;width:100%}
+.skeleton-line:last-child{width:60%}
+.skeleton-block{height:120px;width:100%}
+
+.nav-item{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;color:#64748b;text-decoration:none;font-size:14px;font-weight:500;transition:all 0.2s;cursor:pointer;position:relative}
+.nav-item:hover{background:rgba(255,255,255,0.04);color:#cbd5e1}
+.nav-item.active{background:rgba(99,102,241,0.12);color:#818cf8}
+.nav-item.active::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:20px;background:#6366f1;border-radius:0 3px 3px 0}
+.nav-icon{font-size:18px;width:24px;text-align:center;flex-shrink:0}
+
+.page{display:none;animation:fadeIn 0.3s ease}
+.page.active{display:block}
+
+.section-title{font-size:18px;font-weight:700;color:#f1f5f9;margin-bottom:4px}
+.section-desc{font-size:13px;color:#64748b;margin-bottom:20px}
+
+.response-box{background:rgba(15,23,42,0.8);border:1px solid rgba(51,65,85,0.4);border-radius:12px;padding:16px;font-family:'Monaco','Menlo','Courier New',monospace;font-size:13px;max-height:300px;overflow:auto;white-space:pre-wrap;word-break:break-all;line-height:1.6}
+.response-box::-webkit-scrollbar{width:4px;height:4px}
+
+.empty-state{padding:40px 20px;text-align:center}
+.empty-state .icon{font-size:40px;margin-bottom:12px;opacity:0.3}
+.empty-state .text{color:#475569;font-size:14px}
+
+.json-key{color:#818cf8}.json-string{color:#22c55e}.json-number{color:#fbbf24}.json-bool{color:#f472b6}.json-null{color:#64748b}
+
+.status-dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex-shrink:0}
+.status-dot.alive{background:#22c55e;box-shadow:0 0 12px rgba(34,197,94,0.5)}
+.status-dot.dead{background:#ef4444;box-shadow:0 0 12px rgba(239,68,68,0.5)}
+
+.hamburger{display:none;background:none;border:none;color:#e2e8f0;font-size:24px;cursor:pointer;padding:8px;border-radius:8px}
+.hamburger:hover{background:rgba(255,255,255,0.05)}
+
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em}
+.badge-primary{background:rgba(99,102,241,0.15);color:#818cf8;border:1px solid rgba(99,102,241,0.2)}
+.badge-success{background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.2)}
+.badge-danger{background:rgba(239,68,68,0.15);color:#f87171;border:1px solid rgba(239,68,68,0.2)}
+
+.form-grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:640px){.form-grid-2{grid-template-columns:1fr 1fr}}
+@media(min-width:640px){.form-grid-3{grid-template-columns:1fr 1fr 1fr}}
+@media(min-width:640px){.form-grid-4{grid-template-columns:1fr 1fr 1fr 1fr}}
+
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes modalSlide{from{opacity:0;transform:scale(0.95) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes skeleton-pulse{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,0.2);border-top-color:#fff;border-radius:50%;animation:spin 0.6s linear infinite;display:inline-block;vertical-align:middle}
+
+@media(max-width:767px){
+  body.sidebar-open{overflow:hidden}
+  .hamburger{display:block}
+  #sidebar{transform:translateX(-100%);position:fixed!important;z-index:100!important}
+  body.sidebar-open #sidebar{transform:translateX(0)}
+  #sidebarOverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:99}
+  body.sidebar-open #sidebarOverlay{display:block}
+  #mainContent{margin-left:0!important;padding:16px!important}
+  .glass-card{padding:16px!important}
+  .stat-card{padding:16px}
+  .stat-value{font-size:24px}
+  .toast{min-width:auto;max-width:calc(100vw - 40px)}
+}
+
+@media(min-width:768px){
+  #sidebarOverlay{display:none!important}
+}
+</style>
+</head>
+<body>
+
+<div id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+<aside id="sidebar" class="fixed left-0 top-0 h-screen w-64 bg-[#111827]/95 backdrop-blur-xl border-r border-white/5 flex flex-col z-50 transition-transform duration-300">
+  <div class="p-5 border-b border-white/5">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-indigo-500/20">D</div>
+      <div class="leading-tight">
+        <div class="font-bold text-white text-sm">Distributed DB</div>
+        <div class="text-[11px] text-slate-500 font-medium tracking-wide">MANAGER v1.0</div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="flex-1 p-3 space-y-0.5 overflow-y-auto">
+    <a class="nav-item active" data-page="dashboard"><span class="nav-icon">🏠</span> Dashboard</a>
+    <a class="nav-item" data-page="databases"><span class="nav-icon">🗄️</span> Databases</a>
+    <a class="nav-item" data-page="tables"><span class="nav-icon">📋</span> Tables</a>
+    <a class="nav-item" data-page="data"><span class="nav-icon">📝</span> Data</a>
+    <a class="nav-item" data-page="status"><span class="nav-icon">ℹ️</span> Status</a>
+  </nav>
+
+  <div class="p-4 border-t border-white/5">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-1.5">
+        <span class="status-dot alive" id="sidebarDot"></span>
+        <span class="text-xs font-medium" id="sidebarStatusText">Checking...</span>
+      </div>
+      <span class="text-xs text-slate-600">|</span>
+      <span class="text-xs text-slate-500"><span id="sidebarAliveCount">0</span>/<span id="sidebarTotalCount">3</span> Workers</span>
+    </div>
+  </div>
+</aside>
+
+<div id="mainContent" class="min-h-screen transition-all duration-300" style="margin-left:256px">
+  <div class="sticky top-0 z-40 bg-[#0a0f1e]/80 backdrop-blur-xl border-b border-white/5 px-4 sm:px-6 py-3 flex items-center gap-3">
+    <button class="hamburger" onclick="toggleSidebar()">☰</button>
+    <div class="flex-1">
+      <div class="text-sm font-semibold text-white" id="pageTitle">Dashboard</div>
+      <div class="text-xs text-slate-500" id="pageBreadcrumb">Overview</div>
+    </div>
+    <div class="flex items-center gap-2 text-xs text-slate-500" id="headerWorkerStatus">
+      <span class="status-dot alive" id="headerDot"></span>
+      <span><span id="headerAliveCount">0</span>/<span id="headerTotalCount">3</span> Alive</span>
+    </div>
+  </div>
+
+  <div class="p-4 sm:p-6">
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(99,102,241,0.12);color:#818cf8">🗄️</div>
+          <div><div class="stat-value" id="dashDbCount">0</div><div class="stat-label">Databases</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(16,185,129,0.12);color:#34d399">📋</div>
+          <div><div class="stat-value" id="dashTableCount">0</div><div class="stat-label">Tables</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(245,158,11,0.12);color:#fbbf24">🟢</div>
+          <div><div class="stat-value" id="dashAliveCount">0</div><div class="stat-label">Workers Alive</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(59,130,246,0.12);color:#60a5fa">⚡</div>
+          <div><div class="stat-value" id="dashTotalWorkers">0</div><div class="stat-label">Total Workers</div></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="glass-card">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-semibold text-white text-sm">📦 Recent Databases</h3>
+            <button class="btn btn-outline btn-sm" onclick="listDbs();navigateTo('databases')">View All</button>
+          </div>
+          <div id="dashDbList"><div class="text-slate-600 text-sm py-6 text-center">Loading...</div></div>
+        </div>
+        <div class="glass-card">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-semibold text-white text-sm">📤 Last Response</h3>
+            <button class="btn btn-ghost btn-sm" onclick="clearResponse()">Clear</button>
+          </div>
+          <div class="response-box" id="responseOutput" style="max-height:200px">Ready</div>
+          <div class="text-xs text-slate-600 mt-2 text-right" id="responseTime"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DATABASES -->
+    <div class="page" id="page-databases">
+      <div class="section-title">Databases</div>
+      <div class="section-desc">Create, register, and manage your distributed databases</div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div class="glass-card">
+          <div class="flex items-center gap-2 mb-4">
+            <div class="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-400 text-sm">+</div>
+            <h3 class="font-semibold text-white text-sm">Create Database</h3>
+          </div>
+          <div class="space-y-3">
+            <input type="text" class="input" id="createDbInput" placeholder="db_name">
+            <button class="btn btn-primary w-full" onclick="createDb(this)">Create</button>
+          </div>
+        </div>
+        <div class="glass-card">
+          <div class="flex items-center gap-2 mb-4">
+            <div class="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center text-emerald-400 text-sm">📥</div>
+            <h3 class="font-semibold text-white text-sm">Register Existing</h3>
+          </div>
+          <div class="space-y-3">
+            <input type="text" class="input" id="registerDbInput" placeholder="db_name">
+            <button class="btn btn-success w-full" onclick="registerDb(this)">Register</button>
+          </div>
+        </div>
+        <div class="glass-card">
+          <div class="flex items-center gap-2 mb-4">
+            <div class="w-8 h-8 rounded-lg bg-rose-500/20 flex items-center justify-center text-rose-400 text-sm">🗑️</div>
+            <h3 class="font-semibold text-white text-sm">Drop Database</h3>
+          </div>
+          <div class="space-y-3">
+            <input type="text" class="input" id="dropDbInput" placeholder="db_name">
+            <button class="btn btn-danger w-full" onclick="dropDb()">Drop</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-semibold text-white text-sm">All Databases</h3>
+          <button class="btn btn-outline btn-sm" onclick="listDbs()">🔄 Refresh</button>
+        </div>
+        <div id="dbList"><div class="text-slate-600 text-sm py-8 text-center">Loading...</div></div>
+      </div>
+    </div>
+
+    <!-- TABLES -->
+    <div class="page" id="page-tables">
+      <div class="section-title">Tables</div>
+      <div class="section-desc">Create and manage tables across your databases</div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+        <div class="glass-card">
+          <div class="flex items-center gap-2 mb-4">
+            <div class="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-400 text-sm">+</div>
+            <h3 class="font-semibold text-white text-sm">Create Table</h3>
+          </div>
+          <div class="space-y-3">
+            <select class="input" id="createTableDb"><option value="">Select database...</option></select>
+            <input type="text" class="input" id="createTableName" placeholder="table_name">
+            <input type="text" class="input" id="createTableColumns" placeholder="columns (e.g. id INT, name TEXT)">
+            <input type="text" class="input" id="createTableShardKey" placeholder="shard_key (e.g. id)">
+            <button class="btn btn-primary w-full" onclick="createTable(this)">Create Table</button>
+          </div>
+        </div>
+        <div class="glass-card">
+          <div class="flex items-center gap-2 mb-4">
+            <div class="w-8 h-8 rounded-lg bg-rose-500/20 flex items-center justify-center text-rose-400 text-sm">🗑️</div>
+            <h3 class="font-semibold text-white text-sm">Drop Table</h3>
+          </div>
+          <div class="space-y-3">
+            <select class="input" id="dropTableDb"><option value="">Select database...</option></select>
+            <input type="text" class="input" id="dropTableName" placeholder="table_name">
+            <button class="btn btn-danger w-full" onclick="dropTable()">Drop Table</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-semibold text-white text-sm">Tables in Database</h3>
+          <select class="input" id="tablesDbSelect" style="width:auto;max-width:250px" onchange="listTables()">
+            <option value="">Select database...</option>
+          </select>
+        </div>
+        <div id="tablesList"><div class="text-slate-600 text-sm py-8 text-center">Select a database</div></div>
+      </div>
+    </div>
+
+    <!-- DATA -->
+    <div class="page" id="page-data">
+      <div class="section-title">Data Operations</div>
+      <div class="section-desc">Query, insert, update, and delete data across sharded tables</div>
+
+      <div class="glass-card mb-4">
+        <div class="flex items-center gap-2 mb-4">
+          <div class="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-400 text-sm">⚡</div>
+          <h3 class="font-semibold text-white text-sm">Query Console</h3>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+          <select class="input" id="dataDbSelect" onchange="updateTableDropdown()"><option value="">Database...</option></select>
+          <select class="input" id="dataTableSelect"><option value="">Table...</option></select>
+          <input type="text" class="input" id="shardValueInput" placeholder="shard_value">
+          <input type="text" class="input" id="conditionInput" placeholder="condition (e.g. id = 1)">
+        </div>
+        <div class="flex gap-2 mb-4 flex-wrap">
+          <button class="btn btn-primary btn-sm" onclick="selectData(this)">🔍 Select</button>
+          <button class="btn btn-success btn-sm" onclick="insertData(this)">➕ Insert</button>
+          <button class="btn btn-primary btn-sm" onclick="updateData(this)">✏️ Update</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteData(this)">🗑️ Delete</button>
+        </div>
+        <textarea class="input" id="dataJsonInput" rows="4" placeholder='{"user_id": 1, "name": "Ahmed"}'></textarea>
+      </div>
+
+      <div class="glass-card mb-4">
+        <div class="flex items-center gap-2 mb-4">
+          <div class="w-8 h-8 rounded-lg bg-amber-500/20 flex items-center justify-center text-amber-400 text-sm">🔗</div>
+          <h3 class="font-semibold text-white text-sm">Join Tables</h3>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+          <select class="input" id="joinDbSelect" onchange="updateJoinTableDropdowns()"><option value="">Database...</option></select>
+          <select class="input" id="joinTable1Select"><option value="">Table 1...</option></select>
+          <select class="input" id="joinTable2Select"><option value="">Table 2...</option></select>
+          <input type="text" class="input" id="joinOnInput" placeholder="join_on (e.g. a.id=b.id)">
+        </div>
+        <div class="flex gap-3">
+          <input type="text" class="input flex-1" id="joinShardInput" placeholder="shard_value (required)">
+          <button class="btn btn-primary" onclick="joinData(this)">Join</button>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-semibold text-white text-sm">Results</h3>
+        </div>
+        <div id="dataResults"><div class="text-slate-600 text-sm py-8 text-center">Run a query to see results</div></div>
+      </div>
+    </div>
+
+    <!-- STATUS -->
+    <div class="page" id="page-status">
+      <div class="section-title">System Status</div>
+      <div class="section-desc">Monitor worker nodes and overall system health</div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6" id="workerCards"></div>
+
+      <div class="glass-card">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-semibold text-white text-sm">Full Status JSON</h3>
+          <button class="btn btn-outline btn-sm" onclick="getStatus()">🔄 Refresh</button>
+        </div>
+        <div class="response-box" id="statusJson">{ "status": "loading..." }</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-box">
+    <div class="modal-title" id="modalTitle">Confirm</div>
+    <div class="modal-desc" id="modalDesc">Are you sure?</div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-danger" id="modalConfirmBtn">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+let modalCallback = null;
+let dashDbCache = [];
+let lastKnownWorkers = [];
+
+function $(id){return document.getElementById(id)}
+function qs(s){return document.querySelector(s)}
+
+function toggleSidebar() {
+  document.body.classList.toggle('sidebar-open');
+}
+
+async function req(endpoint, body) {
+  try {
+    const res = await fetch(API + endpoint, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    return data;
+  } catch(e) {
+    return {status:'error', error: 'Network error: ' + e.message};
+  }
+}
+
+function showToast(message, type = 'success', duration = 4000) {
+  const container = $('toastContainer');
+  const icons = {success:'✅',error:'❌',info:'ℹ️'};
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.innerHTML = `<span class="toast-icon">${icons[type]||'ℹ️'}</span><span class="toast-msg">${message}</span><button class="toast-close" onclick="this.parentElement.classList.add('remove');setTimeout(()=>this.parentElement.remove(),300)">×</button>`;
+  container.appendChild(toast);
+  requestAnimationFrame(() => toast.classList.add('show'));
+  setTimeout(() => {
+    toast.classList.add('remove');
+    setTimeout(() => toast.remove(), 300);
+  }, duration);
+}
+
+function showResponse(data) {
+  $('responseTime').textContent = new Date().toLocaleTimeString();
+  $('responseOutput').innerHTML = jsonHighlight(data);
+  if (data.status === 'success') {
+    showToast(data.message || 'Operation completed successfully', 'success');
+  } else if (data.error) {
+    showToast(data.error, 'error', 5000);
+  } else {
+    showToast('Operation completed', 'info');
+  }
+}
+
+function openModal(title, desc, confirmText, callback) {
+  $('modalTitle').textContent = title;
+  $('modalDesc').textContent = desc;
+  $('modalConfirmBtn').textContent = confirmText || 'Confirm';
+  $('modalOverlay').classList.add('open');
+  modalCallback = callback;
+}
+
+function closeModal() {
+  $('modalOverlay').classList.remove('open');
+  modalCallback = null;
+}
+
+$('modalConfirmBtn').addEventListener('click', function() {
+  if (modalCallback) modalCallback();
+  closeModal();
+});
+
+function jsonHighlight(obj) {
+  return JSON.stringify(obj, null, 2)
+    .replace(/"((?:\\.|[^"\\])*)"\s*:/g, '<span class="json-key">"$1"</span>:')
+    .replace(/:(\s*)"((?:\\.|[^"\\])*)"/g, ':$1<span class="json-string">"$2"</span>')
+    .replace(/:(\s*)(\d+(\.\d+)?)/g, ':$1<span class="json-number">$2</span>')
+    .replace(/:(\s*)(true|false)/g, ':$1<span class="json-bool">$2</span>')
+    .replace(/:(\s*)(null)/g, ':$1<span class="json-null">$2</span>');
+}
+
+function escapeHtml(s) {
+  if (s === null || s === undefined) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function disableBtn(btn, loading) {
+  if (!btn) return function(){};
+  const orig = btn.textContent || btn.innerText;
+  btn.disabled = true;
+  if (loading) btn.innerHTML = '<span class="spinner"></span>';
+  return function() {
+    btn.disabled = false;
+    btn.textContent = orig;
+  };
+}
+
+function updateDashboardStats(dbs) {
+  let dbCount = 0, tableCount = 0;
+  if (dbs && dbs.length) {
+    dbCount = dbs.length;
+    for (const db of dbs) tableCount += (db.tables || []).length;
+  }
+  $('dashDbCount').textContent = dbCount;
+  $('dashTableCount').textContent = tableCount;
+}
+
+function updateWorkerUI() {
+  const data = lastKnownWorkers;
+  let alive = 0, total = data.length || 0;
+  for (const w of data) if (w.IsAlive) alive++;
+  const ae = $('aliveCount'); if(ae) ae.textContent = alive;
+  const te = $('totalCount'); if(te) te.textContent = total || 3;
+  $('sidebarAliveCount').textContent = alive;
+  $('sidebarTotalCount').textContent = total || 3;
+  $('headerAliveCount').textContent = alive;
+  $('headerTotalCount').textContent = total || 3;
+  $('dashAliveCount').textContent = alive;
+  $('dashTotalWorkers').textContent = total || 3;
+  const dot = $('sidebarDot'), hdot = $('headerDot'), st = $('sidebarStatusText');
+  if (alive > 0) {
+    dot.className = 'status-dot alive';
+    hdot.className = 'status-dot alive';
+    st.textContent = alive === total ? 'All Online' : `${alive} Online`;
+    st.style.color = '#22c55e';
+  } else {
+    dot.className = 'status-dot dead';
+    hdot.className = 'status-dot dead';
+    st.textContent = 'Offline';
+    st.style.color = '#ef4444';
+  }
+}
+
+// ===== NAVIGATION =====
+function navigateTo(page) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const navItem = qs(`[data-page="${page}"]`);
+  if (navItem) navItem.classList.add('active');
+  const pageEl = $(`page-${page}`);
+  if (pageEl) pageEl.classList.add('active');
+  if (document.body.classList.contains('sidebar-open')) toggleSidebar();
+
+  const titles = {dashboard:'Dashboard',databases:'Databases',tables:'Tables',data:'Data',status:'Status'};
+  const breadcrumbs = {dashboard:'Overview',databases:'Database Management',tables:'Table Management',data:'Query & Operations',status:'System Health'};
+  $('pageTitle').textContent = titles[page] || 'Dashboard';
+  $('pageBreadcrumb').textContent = breadcrumbs[page] || '';
+
+  if (page === 'databases') listDbs();
+  if (page === 'tables') { listTables(); req('/db/list',{}).then(d => { const dbs = d.databases||[]; populateSelects(dbs); }); }
+  if (page === 'data') { req('/db/list',{}).then(d => populateSelects(d.databases||[])); }
+  if (page === 'status') getStatus();
+  if (page === 'dashboard') { listDbs(true); getStatus(); }
+}
+
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', function() {
+    navigateTo(this.dataset.page);
+  });
+});
+
+// ===== STATUS =====
+async function getStatus() {
+  const data = await req('/status', {});
+  const workers = data.workers || [];
+  lastKnownWorkers = workers;
+  updateWorkerUI();
+  if ($('page-status').classList.contains('active')) {
+    $('statusJson').innerHTML = jsonHighlight(data);
+    let cards = '';
+    for (const w of workers) {
+      cards += `<div class="glass-card text-center">
+        <div class="flex items-center gap-3 mb-3 justify-center">
+          <span class="status-dot ${w.IsAlive?'alive':'dead'}"></span>
+          <span class="font-semibold text-white">Worker ${w.ID}</span>
+        </div>
+        <div class="text-sm text-slate-500 mb-2 font-mono">${w.Address}</div>
+        <div><span class="badge ${w.IsAlive?'badge-success':'badge-danger'}">${w.IsAlive?'● Alive':'● Dead'}</span></div>
+      </div>`;
+    }
+    $('workerCards').innerHTML = cards || '<div class="text-slate-600 text-sm col-span-3 text-center py-8">No workers configured</div>';
+  }
+}
+
+// ===== DATABASES =====
+async function listDbs(silent) {
+  const d = await req('/db/list', {});
+  if (!silent) showResponse(d);
+  const dbs = d.databases || [];
+  dashDbCache = dbs;
+  updateDashboardStats(dbs);
+
+  if (!dbs.length) {
+    $('dbList').innerHTML = '<div class="empty-state"><div class="icon">🗄️</div><div class="text">No databases registered</div></div>';
+  } else {
+    let html = '<table><thead><tr><th>Database</th><th>Tables</th><th></th></tr></thead><tbody>';
+    for (const db of dbs) {
+      const tables = db.tables || [];
+      html += `<tr>
+        <td class="font-semibold text-white">${escapeHtml(db.db_name)}</td>
+        <td>${tables.length ? tables.map(t => '<span class="tag">'+escapeHtml(t)+'</span>').join('') : '<span class="text-slate-600 text-xs">—</span>'}</td>
+        <td class="text-right"><button class="btn btn-danger btn-sm" onclick="openModal('Drop Database','Are you sure you want to drop \"'+escapeHtml(db.db_name)+'\"?','Drop',function(){dropDbName('${escapeHtml(db.db_name)}')})">Drop</button></td>
+      </tr>`;
+    }
+    html += '</tbody></table>';
+    $('dbList').innerHTML = html;
+  }
+
+  populateSelects(dbs);
+
+  const shortList = dbs.slice(0, 5);
+  if (!shortList.length) {
+    $('dashDbList').innerHTML = '<div class="text-slate-600 text-sm py-6 text-center">No databases yet</div>';
+  } else {
+    let h = '<div class="space-y-2">';
+    for (const db of shortList) {
+      const cnt = (db.tables||[]).length;
+      h += `<div class="flex items-center justify-between py-2 px-3 rounded-lg hover:bg-white/5 transition-colors">
+        <span class="text-sm font-medium text-slate-200">${escapeHtml(db.db_name)}</span>
+        <span class="text-xs text-slate-500">${cnt} table${cnt!==1?'s':''}</span>
+      </div>`;
+    }
+    h += '</div>';
+    $('dashDbList').innerHTML = h;
+  }
+}
+
+function populateSelects(dbs) {
+  const selects = ['createTableDb','dropTableDb','tablesDbSelect','dataDbSelect','joinDbSelect'];
+  for (const id of selects) {
+    const sel = $(id);
+    if (!sel) continue;
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">Select database...</option>';
+    for (const db of dbs) {
+      sel.innerHTML += `<option value="${escapeHtml(db.db_name)}">${escapeHtml(db.db_name)}</option>`;
+    }
+    if (cur) sel.value = cur;
+  }
+  updateTableDropdown();
+  updateJoinTableDropdowns();
+}
+
+async function createDb(btn) {
+  const inp = $('createDbInput'), v = inp.value.trim();
+  if (!v) return;
+  const done = disableBtn(btn, true);
+  const d = await req('/db/create', {db_name: v});
+  showResponse(d);
+  inp.value = '';
+  done();
+  listDbs(true);
+}
+
+async function registerDb(btn) {
+  const inp = $('registerDbInput'), v = inp.value.trim();
+  if (!v) return;
+  const done = disableBtn(btn, true);
+  const d = await req('/db/register', {db_name: v});
+  showResponse(d);
+  inp.value = '';
+  done();
+  listDbs(true);
+}
+
+function dropDb() {
+  const inp = $('dropDbInput'), v = inp.value.trim();
+  if (!v) return;
+  openModal('Drop Database', `Are you sure you want to drop "${v}"?`, 'Drop', async function() {
+    const d = await req('/db/drop', {db_name: v});
+    showResponse(d);
+    inp.value = '';
+    listDbs(true);
+  });
+}
+
+function dropDbName(name) {
+  $('dropDbInput').value = name;
+  navigateTo('databases');
+}
+
+// ===== TABLES =====
+async function listTables() {
+  const db = $('tablesDbSelect').value;
+  if (!db) {
+    $('tablesList').innerHTML = '<div class="text-slate-600 text-sm py-8 text-center">Select a database</div>';
+    return;
+  }
+  const d = await req('/db/list', {});
+  const dbInfo = (d.databases || []).find(x => x.db_name === db);
+  const tables = (dbInfo && dbInfo.tables) || [];
+  if (!tables.length) {
+    $('tablesList').innerHTML = '<div class="empty-state"><div class="icon">📋</div><div class="text">No tables in this database</div></div>';
+    return;
+  }
+  let html = '<table><thead><tr><th>Table Name</th></tr></thead><tbody>';
+  for (const t of tables) html += `<tr><td class="font-medium text-white">${escapeHtml(t)}</td></tr>`;
+  html += '</tbody></table>';
+  $('tablesList').innerHTML = html;
+}
+
+async function createTable(btn) {
+  const db = $('createTableDb').value, name = $('createTableName').value.trim(), cols = $('createTableColumns').value.trim(), sk = $('createTableShardKey').value.trim();
+  if (!db || !name || !cols || !sk) return;
+  const done = disableBtn(btn, true);
+  const d = await req('/table/create', {db_name: db, table_name: name, columns: cols, shard_key: sk});
+  showResponse(d);
+  $('createTableName').value = ''; $('createTableColumns').value = ''; $('createTableShardKey').value = '';
+  done();
+  listDbs(true);
+  listTables();
+}
+
+function dropTable() {
+  const db = $('dropTableDb').value, name = $('dropTableName').value.trim();
+  if (!db || !name) return;
+  openModal('Drop Table', `Are you sure you want to drop "${name}" from "${db}"?`, 'Drop', async function() {
+    const d = await req('/table/drop', {db_name: db, table_name: name});
+    showResponse(d);
+    $('dropTableName').value = '';
+    listDbs(true);
+    listTables();
+  });
+}
+
+// ===== DATA OPERATIONS =====
+function updateTableDropdown() {
+  const db = $('dataDbSelect').value;
+  const sel = $('dataTableSelect');
+  sel.innerHTML = '<option value="">Table...</option>';
+  if (!db) return;
+  req('/db/list', {}).then(d => {
+    const dbInfo = (d.databases || []).find(x => x.db_name === db);
+    if (!dbInfo || !dbInfo.tables) return;
+    for (const t of dbInfo.tables) sel.innerHTML += `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`;
+  });
+}
+
+function updateJoinTableDropdowns() {
+  const db = $('joinDbSelect').value;
+  const s1 = $('joinTable1Select'), s2 = $('joinTable2Select');
+  s1.innerHTML = '<option value="">Table 1...</option>';
+  s2.innerHTML = '<option value="">Table 2...</option>';
+  if (!db) return;
+  req('/db/list', {}).then(d => {
+    const dbInfo = (d.databases || []).find(x => x.db_name === db);
+    if (!dbInfo || !dbInfo.tables) return;
+    for (const t of dbInfo.tables) {
+      s1.innerHTML += `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`;
+      s2.innerHTML += `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`;
+    }
+  });
+}
+
+function getDataBody() {
+  const db = $('dataDbSelect').value, table = $('dataTableSelect').value, sv = $('shardValueInput').value.trim(), cond = $('conditionInput').value.trim();
+  const body = {db_name: db, table_name: table};
+  if (cond) body.condition = cond;
+  if (sv) { const num = Number(sv); body.shard_value = isNaN(num) ? sv : num; }
+  return body;
+}
+
+function renderDataTable(d) {
+  const el = $('dataResults');
+  if (d.status !== 'success' || !d.data || !d.data.length) {
+    el.innerHTML = d.error ? `<div class="flex items-center gap-2 text-rose-400 text-sm p-4"><span>❌</span>${escapeHtml(d.error)}</div>` : '<div class="empty-state"><div class="icon">📊</div><div class="text">No results</div></div>';
+    return;
+  }
+  const cols = Object.keys(d.data[0]);
+  let html = '<table><thead><tr>' + cols.map(c => '<th>'+escapeHtml(c)+'</th>').join('') + '</tr></thead><tbody>';
+  for (const row of d.data) {
+    html += '<tr>' + cols.map(c => '<td>'+escapeHtml(row[c] !== undefined ? row[c] : '')+'</td>').join('') + '</tr>';
+  }
+  html += '<tr class="text-slate-500 text-xs"><td colspan="'+cols.length+'" style="text-align:center;padding:14px;border-bottom:none">'+d.data.length+' row(s)</td></tr>';
+  html += '</tbody></table>';
+  el.innerHTML = html;
+}
+
+async function insertData(btn) {
+  const db = $('dataDbSelect').value, table = $('dataTableSelect').value, jsonStr = $('dataJsonInput').value.trim();
+  if (!db || !table || !jsonStr) return;
+  let data;
+  try { data = JSON.parse(jsonStr); } catch(e) { showToast('Invalid JSON: '+e.message, 'error'); return; }
+  const done = disableBtn(btn, true);
+  const d = await req('/insert', {db_name: db, table_name: table, data});
+  showResponse(d);
+  $('dataJsonInput').value = '';
+  done();
+}
+
+async function selectData(btn) {
+  const db = $('dataDbSelect').value, table = $('dataTableSelect').value;
+  if (!db || !table) return;
+  const done = disableBtn(btn, true);
+  const body = getDataBody();
+  const d = await req('/select', body);
+  showResponse(d);
+  renderDataTable(d);
+  done();
+}
+
+async function updateData(btn) {
+  const jsonStr = $('dataJsonInput').value.trim();
+  if (!jsonStr) return;
+  let data;
+  try { data = JSON.parse(jsonStr); } catch(e) { showToast('Invalid JSON: '+e.message, 'error'); return; }
+  const body = getDataBody();
+  body.data = data;
+  const done = disableBtn(btn, true);
+  const d = await req('/update', body);
+  showResponse(d);
+  done();
+}
+
+function deleteData(btn) {
+  const body = getDataBody();
+  if (!body.db_name || !body.table_name || !body.condition || !body.shard_value) return;
+  openModal('Delete Records', `Delete from "${body.table_name}" where ${body.condition}?`, 'Delete', async function() {
+    const done = disableBtn(btn, true);
+    const d = await req('/delete', body);
+    showResponse(d);
+    done();
+  });
+}
+
+async function joinData(btn) {
+  const db = $('joinDbSelect').value, t1 = $('joinTable1Select').value, t2 = $('joinTable2Select').value, joinOn = $('joinOnInput').value.trim(), sv = $('joinShardInput').value.trim();
+  if (!db || !t1 || !t2 || !joinOn || !sv) return;
+  const num = Number(sv);
+  const done = disableBtn(btn, true);
+  const d = await req('/join', {db_name: db, table1: t1, table2: t2, join_on: joinOn, shard_value: isNaN(num) ? sv : num});
+  showResponse(d);
+  renderDataTable(d);
+  done();
+}
+
+function clearResponse() {
+  $('responseOutput').textContent = 'Ready';
+  $('responseTime').textContent = '';
+}
+
+// ===== INIT =====
+async function init() {
+  const d = await req('/db/list', {});
+  const dbs = d.databases || [];
+  dashDbCache = dbs;
+  updateDashboardStats(dbs);
+  populateSelects(dbs);
+  const shortList = dbs.slice(0, 5);
+  if (!shortList.length) {
+    $('dashDbList').innerHTML = '<div class="text-slate-600 text-sm py-6 text-center">No databases yet</div>';
+  } else {
+    let h = '<div class="space-y-2">';
+    for (const db of shortList) {
+      const cnt = (db.tables||[]).length;
+      h += `<div class="flex items-center justify-between py-2 px-3 rounded-lg hover:bg-white/5 transition-colors">
+        <span class="text-sm font-medium text-slate-200">${escapeHtml(db.db_name)}</span>
+        <span class="text-xs text-slate-500">${cnt} table${cnt!==1?'s':''}</span>
+      </div>`;
+    }
+    h += '</div>';
+    $('dashDbList').innerHTML = h;
+  }
+
+  getStatus();
+}
+
+init();
+setInterval(getStatus, 5000);
+</script>
+</body>
+</html>
