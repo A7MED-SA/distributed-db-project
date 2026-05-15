@@ -1,0 +1,97 @@
+I. Translated & Summarized Requirements (Post-Modifications)
+Objective: Build a simple distributed database system.
+
+Core Language: Go (Golang).
+
+Architecture:
+
+The Master Node acts as an API Gateway and is the only node authorized to communicate with the Worker Nodes.
+
+The system must utilize Goroutines and Channels to manage concurrent requests.
+
+Data is Sharded (partitioned) across the worker nodes, meaning the Master knows exactly where specific data is stored.
+
+Underlying Database: PostgreSQL.
+
+Bonus 1: A simple User Interface (GUI/Web).
+
+Bonus 2 (Dr. Ibraheem's Requirement): At least two of the worker nodes must be implemented using different technology stacks (languages/frameworks) other than Go.
+
+II. Logical Flaws Review & Fixes
+Replication vs. Sharding Conflict:
+
+The Issue: The original requirements asked for data "Replication" (copying data across all nodes), but your modifications asked to "divide the data so the master knows where it is," which is Sharding.
+
+The Simplest Fix: We will adopt Sharding. Instead of copying everything everywhere, the Master will distribute the data logically (e.g., User IDs 1-50 go to Worker 1, 51-100 go to Worker 2). This aligns perfectly with your API Gateway concept.
+
+Node Privileges:
+
+The Issue: The original text stated that all nodes (masters and slaves) could run queries directly.
+
+The Simplest Fix: As you suggested, the client will communicate only with the Master Node. The Master will execute queries against the Workers on the client's behalf. This keeps the design highly secure and straightforward.
+
+Fault Tolerance:
+
+The Simplest Fix: Building a backup Master node is too complex for a basic project. Instead, we will implement fault tolerance at the Worker level. If a specific Worker goes offline, the system won't crash; the Master will simply return the available data from the remaining active Workers, perhaps appending a warning that "some data is temporarily unavailable."
+
+III. Complete Architectural Blueprint (Simplest Form)
+The system consists of 4 main components working together:
+
+1. Client Interface (GUI)
+A simple frontend application (e.g., a web app using HTML/JS or a basic desktop GUI) that sends standard HTTP requests (GET, POST) exclusively to the Master Node.
+
+2. Master Node (API Gateway)
+Tech Stack: Go (Golang).
+
+Role:
+
+Receives all incoming client requests.
+
+Contains the "Routing Logic" to determine where data is stored. For instance, you can use a simple modulo operation (like ID % 3) to map a record to a specific Worker.
+
+For broad queries (like "Search All"), the Master spawns multiple Goroutines to communicate with all Workers concurrently, using a Channel to collect and merge the results before sending them back to the client.
+
+3. Worker Nodes & Databases
+To implement Dr. Ibraheem's bonus requirement in the easiest way possible, each Worker will be designed as a very lightweight Microservice (API) that receives HTTP requests from the Master and executes them on a PostgreSQL database.
+
+Worker 1: Built with Go.
+
+Worker 2: Built with C# (.NET Web API).
+
+Worker 3: Built with Python (FastAPI or Flask).
+
+Pro-Tip for testing locally: You don't need multiple servers. Just run a single PostgreSQL instance on your Linux environment (whether you are using Fedora or Mint) and create three separate databases inside it (e.g., db_node1, db_node2, db_node3). Connect each Worker API to its respective database.
+
+IV. Workflow Mechanism (How Goroutines & Channels Work)
+Here is how the data flows through the system in two common scenarios:
+
+Scenario 1: Data Insertion (Single Target)
+
+The client sends a request: Insert User {ID: 5, Name: "Ahmed"} to the Master.
+
+The Master evaluates the ID (using the routing logic) and determines this record belongs to Worker 2.
+
+The Master sends an HTTP POST request to Worker 2's API endpoint.
+
+Worker 2 (the C# .NET API) receives the request, inserts the record into db_node2 using a simple SQL query, and returns a success status.
+
+Scenario 2: Global Query (Search All) - The Power of Go
+
+The client requests to view all users in the system.
+
+Because the data is sharded, the Master must ask all 3 Workers to get the complete picture.
+
+The Master creates a single Channel to gather the data and launches 3 Goroutines.
+
+Each Goroutine sends an HTTP GET request to a different Worker at the exact same time (asynchronously).
+
+As soon as a Worker replies, its corresponding Goroutine pushes the retrieved data into the Channel.
+
+The Master waits to receive all 3 responses from the Channel, merges the arrays into one unified JSON response, and sends it back to the client.
+
+V. Why This Design is Optimal for You
+Programmatically Simple: It avoids complex Peer-to-Peer (P2P) networking. It relies on a standard Star Topology, meaning all communication is just standard HTTP from the Master to the Workers.
+
+Database Simplicity: By leveraging PostgreSQL, you avoid the nightmare of writing a storage engine from scratch. You only need to write basic SQL queries within your worker APIs.
+
+Hits All Bonus Marks: It practically demonstrates Goroutines and Channels for concurrent fetching, enforces your desired Sharding architecture, and effortlessly fulfills the multi-stack requirement using lightweight, easy-to-build APIs.

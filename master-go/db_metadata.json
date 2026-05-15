@@ -1,0 +1,20 @@
+{
+  "mydb": {
+    "DBName": "mydb",
+    "Tables": {
+      "users": {
+        "TableName": "users",
+        "ShardKey": "user_id"
+      }
+    }
+  },
+  "shop_db": {
+    "DBName": "shop_db",
+    "Tables": {
+      "cust": {
+        "TableName": "cust",
+        "ShardKey": "id"
+      }
+    }
+  }
+}
